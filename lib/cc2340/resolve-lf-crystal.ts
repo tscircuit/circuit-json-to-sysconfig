@@ -36,6 +36,31 @@ export function resolveCc2340LfCrystal(
   const sourcePorts = ctx.circuitJson.filter(
     (element) => element.type === "source_port",
   )
+
+  let connectedCrystalCount = 0
+  for (const candidate of crystals) {
+    let touchesLfPin = false
+    for (const port of sourcePorts) {
+      if (port.source_component_id !== candidate.source_component_id) continue
+      if (
+        connectivity.areIdsConnected(
+          positive.source_port_id,
+          port.source_port_id,
+        ) ||
+        connectivity.areIdsConnected(
+          negative.source_port_id,
+          port.source_port_id,
+        )
+      ) {
+        touchesLfPin = true
+        break
+      }
+    }
+    if (touchesLfPin) connectedCrystalCount++
+  }
+  if (connectedCrystalCount > 1)
+    throw new Error("LF crystal pins 14/15 connect to multiple crystals")
+
   const matches = crystals.filter((crystal) => {
     const terminals = sourcePorts.filter(
       (element) => element.source_component_id === crystal.source_component_id,
@@ -68,19 +93,66 @@ export function resolveCc2340LfCrystal(
     throw new Error(
       `${crystal.name}: LF crystal must specify ${ctx.target.lfCrystalFrequencyHz} Hz; received ${crystal.frequency} Hz`,
     )
-  if (
-    ports.some(
-      (port) =>
-        port !== positive &&
-        port !== negative &&
-        [positive, negative].some((mcuPort) =>
-          connectivity.areIdsConnected(
-            port.source_port_id,
-            mcuPort.source_port_id,
-          ),
-        ),
+
+  for (const element of ctx.circuitJson) {
+    if (
+      element.type === "source_net" &&
+      (element.is_ground === true || element.is_power === true) &&
+      (connectivity.areIdsConnected(
+        positive.source_port_id,
+        element.source_net_id,
+      ) ||
+        connectivity.areIdsConnected(
+          negative.source_port_id,
+          element.source_net_id,
+        ))
+    ) {
+      throw new Error(
+        "LF crystal nets cannot connect to a power or ground rail",
+      )
+    }
+  }
+
+  const chipComponentIds = new Set<string>()
+  for (const element of ctx.circuitJson) {
+    if (element.type === "source_component" && element.ftype === "simple_chip")
+      chipComponentIds.add(element.source_component_id)
+  }
+
+  for (const otherPort of sourcePorts) {
+    if (
+      otherPort.source_port_id === positive.source_port_id ||
+      otherPort.source_port_id === negative.source_port_id ||
+      otherPort.source_component_id === crystal.source_component_id
     )
-  )
-    throw new Error("LF crystal nets also connect to another MCU pin")
+      continue
+    const onCrystalNet =
+      connectivity.areIdsConnected(
+        otherPort.source_port_id,
+        positive.source_port_id,
+      ) ||
+      connectivity.areIdsConnected(
+        otherPort.source_port_id,
+        negative.source_port_id,
+      )
+    if (!onCrystalNet) continue
+    if (otherPort.source_component_id === positive.source_component_id)
+      throw new Error("LF crystal nets also connect to another MCU pin")
+    if (
+      (otherPort.source_component_id !== undefined &&
+        chipComponentIds.has(otherPort.source_component_id)) ||
+      otherPort.is_input === true ||
+      otherPort.is_output === true ||
+      otherPort.provides_power === true ||
+      otherPort.requires_power === true ||
+      otherPort.provides_ground === true ||
+      otherPort.requires_ground === true
+    ) {
+      throw new Error(
+        "LF crystal nets connect to a conflicting active or power/ground pin",
+      )
+    }
+  }
+
   return crystal
 }
