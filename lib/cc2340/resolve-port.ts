@@ -1,3 +1,4 @@
+import { getReadableCircuitName } from "@tscircuit/circuit-json-util"
 import { type CircuitJson, type SourcePort, source_port } from "circuit-json"
 import type { Cc2340Pin, Cc2340Target } from "../targets/cc2340r5rge"
 import type { Cc2340GpioConfiguration } from "./configuration"
@@ -38,23 +39,28 @@ export function resolveCc2340Port(
       `Unsupported CC2340 physical pin ${port.pin_number}; a supported numeric RGE pin is required`,
     )
   for (const alias of new Set([port.name, ...(port.port_hints ?? [])])) {
+    const aliasName = getReadableCircuitName({
+      name: alias,
+      id: port.source_port_id,
+      fallback: "unnamed alias",
+    })
     if (
       /^(?:pin)?\d+$/.test(alias) &&
       Number(alias.replace(/^pin/, "")) !== pin.pin
     )
       throw new PinConfigurationError(
-        `${label}: numeric alias ${alias} contradicts physical pin ${pin.pin}`,
+        `${label}: numeric alias ${aliasName} contradicts physical pin ${pin.pin}`,
       )
     if (
       /^DIO/.test(alias) &&
       !pin.aliases.some((pinAlias) => pinAlias === alias)
     )
       throw new PinConfigurationError(
-        `${label}: alias ${alias} contradicts physical pin ${pin.pin} (${pin.identifier})`,
+        `${label}: alias ${aliasName} contradicts physical pin ${pin.pin} (${pin.identifier})`,
       )
     if (/^(?:[A-HJ-NPRT-WY]|AA)(?:[1-9]|1[0-9]|2[01])$/.test(alias))
       throw new PinConfigurationError(
-        `${label}: unsupported package alias ${alias}; CC2340 uses numeric RGE pins`,
+        `${label}: unsupported package alias ${aliasName}; CC2340 uses numeric RGE pins`,
       )
   }
   for (const other of ports) {

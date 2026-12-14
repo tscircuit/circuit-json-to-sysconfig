@@ -1,3 +1,4 @@
+import { getReadableCircuitName } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
   type SourcePort,
@@ -58,6 +59,11 @@ export function resolveCc2340LfCrystal(
       "LF crystal pins 14/15 connect to multiple crystals",
     )
   const crystal = source_simple_crystal.parse(matches[0])
+  const crystalName = getReadableCircuitName({
+    name: crystal.name,
+    id: crystal.source_component_id,
+    fallback: "unnamed crystal",
+  })
   const terminals = sourcePorts.filter(
     (element) => element.source_component_id === crystal.source_component_id,
   )
@@ -67,11 +73,11 @@ export function resolveCc2340LfCrystal(
     new Set(terminals.map((port) => port.source_port_id)).size !== 2
   )
     throw new PinConfigurationError(
-      `${crystal.name}: LF crystal support requires exactly two distinct terminals`,
+      `${crystalName}: LF crystal support requires exactly two distinct terminals`,
     )
   if (crystal.frequency !== ctx.target.lfCrystalFrequencyHz)
     throw new PinConfigurationError(
-      `${crystal.name}: LF crystal must specify ${ctx.target.lfCrystalFrequencyHz} Hz; received ${crystal.frequency} Hz`,
+      `${crystalName}: LF crystal must specify ${ctx.target.lfCrystalFrequencyHz} Hz; received ${crystal.frequency} Hz`,
     )
   if (
     ports.some(
