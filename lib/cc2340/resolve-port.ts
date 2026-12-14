@@ -2,6 +2,7 @@ import { type CircuitJson, type SourcePort, source_port } from "circuit-json"
 import type { Cc2340Pin, Cc2340Target } from "../targets/cc2340r5rge"
 import type { Cc2340GpioConfiguration } from "./configuration"
 import { formatCc2340Pin } from "./format-pin-label"
+import { PinConfigurationError } from "./pin-configuration-error"
 
 export interface ResolvedCc2340Port {
   port: SourcePort
@@ -22,18 +23,18 @@ export function resolveCc2340Port(
   )
   const matches = ports.filter((port) => port.source_port_id === source_port_id)
   if (matches.length !== 1)
-    throw new Error(
+    throw new PinConfigurationError(
       `Expected exactly one MCU pin record; found ${matches.length}. Check the selected pin in the request and rebuild the circuit.`,
     )
   const port = source_port.parse(matches[0])
   const label = formatCc2340Pin(port, ctx)
   if (port.source_component_id !== ctx.source_component_id)
-    throw new Error(
+    throw new PinConfigurationError(
       `${label} does not belong to the selected MCU. Select a pin on that MCU.`,
     )
   const pin = ctx.target.gpioPins.find((pin) => pin.pin === port.pin_number)
   if (!pin)
-    throw new Error(
+    throw new PinConfigurationError(
       `Unsupported CC2340 physical pin ${port.pin_number}; a supported numeric RGE pin is required`,
     )
   for (const alias of new Set([port.name, ...(port.port_hints ?? [])])) {
@@ -41,18 +42,18 @@ export function resolveCc2340Port(
       /^(?:pin)?\d+$/.test(alias) &&
       Number(alias.replace(/^pin/, "")) !== pin.pin
     )
-      throw new Error(
+      throw new PinConfigurationError(
         `${label}: numeric alias ${alias} contradicts physical pin ${pin.pin}`,
       )
     if (
       /^DIO/.test(alias) &&
       !pin.aliases.some((pinAlias) => pinAlias === alias)
     )
-      throw new Error(
+      throw new PinConfigurationError(
         `${label}: alias ${alias} contradicts physical pin ${pin.pin} (${pin.identifier})`,
       )
     if (/^(?:[A-HJ-NPRT-WY]|AA)(?:[1-9]|1[0-9]|2[01])$/.test(alias))
-      throw new Error(
+      throw new PinConfigurationError(
         `${label}: unsupported package alias ${alias}; CC2340 uses numeric RGE pins`,
       )
   }
@@ -72,7 +73,7 @@ export function resolveCc2340Port(
           label === String(pin.pin),
       )
     )
-      throw new Error(
+      throw new PinConfigurationError(
         `Conflicting pin identity: ${label} and ${formatCc2340Pin(other, ctx)} claim the same physical pin. Correct the chip pinLabels/pinAttributes and rebuild the circuit.`,
       )
   }
@@ -131,7 +132,7 @@ export function checkCc2340Function(
   if (role !== "scl") forbidden.push("is_configured_for_i2c_scl")
   const conflict = forbidden.find((attribute) => port[attribute] === true)
   if (conflict)
-    throw new Error(
+    throw new PinConfigurationError(
       `${label}: ${conflict} conflicts with requested ${role} function. Correct the conflicting declaration in TSX pinAttributes.`,
     )
 }

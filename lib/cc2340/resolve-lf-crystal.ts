@@ -6,6 +6,7 @@ import {
 } from "circuit-json"
 import { getSourcePortConnectivityMapFromCircuitJson } from "circuit-json-to-connectivity-map"
 import type { Cc2340Target } from "../targets/cc2340r5rge"
+import { PinConfigurationError } from "./pin-configuration-error"
 
 /** Recognize a crystal from electrical connectivity, independent of signal names. */
 export function resolveCc2340LfCrystal(
@@ -28,7 +29,9 @@ export function resolveCc2340LfCrystal(
       negative.source_port_id,
     )
   )
-    throw new Error("LF crystal pins 14/15 are on the same electrical net")
+    throw new PinConfigurationError(
+      "LF crystal pins 14/15 are on the same electrical net",
+    )
   const crystals = ctx.circuitJson.filter(
     (element) =>
       element.type === "source_component" && element.ftype === "simple_crystal",
@@ -51,7 +54,9 @@ export function resolveCc2340LfCrystal(
   })
   if (!matches.length) return undefined
   if (matches.length !== 1)
-    throw new Error("LF crystal pins 14/15 connect to multiple crystals")
+    throw new PinConfigurationError(
+      "LF crystal pins 14/15 connect to multiple crystals",
+    )
   const crystal = source_simple_crystal.parse(matches[0])
   const terminals = sourcePorts.filter(
     (element) => element.source_component_id === crystal.source_component_id,
@@ -61,11 +66,11 @@ export function resolveCc2340LfCrystal(
     terminals.length !== 2 ||
     new Set(terminals.map((port) => port.source_port_id)).size !== 2
   )
-    throw new Error(
+    throw new PinConfigurationError(
       `${crystal.name}: LF crystal support requires exactly two distinct terminals`,
     )
   if (crystal.frequency !== ctx.target.lfCrystalFrequencyHz)
-    throw new Error(
+    throw new PinConfigurationError(
       `${crystal.name}: LF crystal must specify ${ctx.target.lfCrystalFrequencyHz} Hz; received ${crystal.frequency} Hz`,
     )
   if (
@@ -81,6 +86,8 @@ export function resolveCc2340LfCrystal(
         ),
     )
   )
-    throw new Error("LF crystal nets also connect to another MCU pin")
+    throw new PinConfigurationError(
+      "LF crystal nets also connect to another MCU pin",
+    )
   return crystal
 }
