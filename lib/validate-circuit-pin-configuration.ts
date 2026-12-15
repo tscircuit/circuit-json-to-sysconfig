@@ -11,7 +11,7 @@ export interface PinConfigurationDiagnostic {
 }
 
 /** Only targets with request-free validation are checked. Legacy AM2434 needs an explicit request. */
-export function getPinConfigurationTargets(
+function getPinConfigurationTargets(
   circuitJson: CircuitJson,
 ): SourceSimpleChip[] {
   const unpopulatedSourceComponentIds =

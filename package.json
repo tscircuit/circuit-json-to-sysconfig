@@ -26,7 +26,7 @@
     "circuit-json-to-connectivity-map": "0.0.32",
     "sysconfigts": "github:tscircuit/sysconfigts#35381191fb3946185632d9c4c2ac4c2e69329535",
     "zod": "3.25.76",
-    "@tscircuit/circuit-json-util": "https://pkg.pr.new/@tscircuit/circuit-json-util@cac5281c41d090420be1316b5d4c5f9cb98ab813"
+    "@tscircuit/circuit-json-util": "https://pkg.pr.new/@tscircuit/circuit-json-util@0f4addcac1486df1e0260e086fd8b1bd276b7f68"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

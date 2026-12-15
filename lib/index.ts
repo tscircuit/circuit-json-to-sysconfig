@@ -4,7 +4,4 @@ export type { ConvertCircuitJsonToSysConfigOptions } from "./convert-circuit-jso
 export { convertCircuitJsonToSysConfig } from "./convert-circuit-json-to-sysconfig"
 export type { ResolvedSysConfigConfiguration } from "./ResolvedSysConfigConfiguration"
 export type { PinConfigurationDiagnostic } from "./validate-circuit-pin-configuration"
-export {
-  getPinConfigurationTargets,
-  validateCircuitPinConfiguration,
-} from "./validate-circuit-pin-configuration"
+export { validateCircuitPinConfiguration } from "./validate-circuit-pin-configuration"
