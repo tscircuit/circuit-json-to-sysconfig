@@ -2,6 +2,7 @@ import type { CircuitJson, SourcePort, SourceSimpleChip } from "circuit-json"
 import type { Cc2340Target } from "../targets/cc2340r5rge"
 import type { Cc2340GpioConfiguration } from "./configuration"
 import { formatCc2340Component, formatCc2340Pin } from "./format-pin-label"
+import { PinConfigurationError } from "./pin-configuration-error"
 import { resolveCc2340LfCrystal } from "./resolve-lf-crystal"
 import {
   checkCc2340Function,
@@ -55,7 +56,7 @@ export function deriveCc2340Requests(
   for (const port of ports) {
     const identity = formatCc2340Pin(port, ctx)
     if (portIds.has(port.source_port_id))
-      throw new Error(
+      throw new PinConfigurationError(
         `Duplicate pin record for ${identity}. Rebuild the circuit before generating SysConfig.`,
       )
     portIds.add(port.source_port_id)
@@ -63,7 +64,7 @@ export function deriveCc2340Requests(
       (attribute) => port[attribute] === true,
     )
     if (unsupported)
-      throw new Error(
+      throw new PinConfigurationError(
         `${identity}: activeCapability: "${unsupported.replace("is_configured_for_", "")}" is unsupported by SysConfig export. Only GPIO and I2C functions are currently supported; keep the intended function and add converter support before exporting.`,
       )
     const isSda = port.is_configured_for_i2c_sda === true
@@ -87,7 +88,7 @@ export function deriveCc2340Requests(
         selectedElectricalMode ||
         port.is_gpio === true
       )
-        throw new Error(
+        throw new PinConfigurationError(
           `${identity}: a numeric RGE physical pin in 1..25 is required`,
         )
       continue
@@ -99,7 +100,7 @@ export function deriveCc2340Requests(
         port.is_gpio === true ||
         (selectedElectricalMode && port.is_output === true)
       )
-        throw new Error(
+        throw new PinConfigurationError(
           `${identity}: no supported GPIO/I2C physical pin identity`,
         )
       continue // Fixed-function power, reset, RF and oscillator pins are not GPIO instances.
@@ -137,7 +138,9 @@ export function deriveCc2340Requests(
       continue
     }
     if (isSda && isScl)
-      throw new Error(`${identity}: both I2C SDA and SCL are selected`)
+      throw new PinConfigurationError(
+        `${identity}: both I2C SDA and SCL are selected`,
+      )
     if (isSda || isScl) {
       checkCc2340Function(physical, isSda ? "sda" : "scl")
       if (isSda) sdaPorts.push(physical)
@@ -170,19 +173,21 @@ export function deriveCc2340Requests(
     resolved.gpios.push({ request, pin: physical.pin })
   }
   if (missing.length)
-    throw new Error(missing.map((problem) => `- ${problem}`).join("\n"))
+    throw new PinConfigurationError(
+      missing.map((problem) => `- ${problem}`).join("\n"),
+    )
   if (sdaPorts.length || sclPorts.length) {
     const sda = sdaPorts[0]
     const scl = sclPorts[0]
     if (sdaPorts.length !== 1 || sclPorts.length !== 1 || !sda || !scl)
-      throw new Error(
+      throw new PinConfigurationError(
         `${componentIdentity}: expected exactly one selected I2C SDA and SCL; found ${sdaPorts.length} SDA and ${sclPorts.length} SCL. Declare both endpoints with activeCapability: "i2c_sda"/"i2c_scl" in TSX pinAttributes. Selected pins: ${[...sdaPorts, ...sclPorts].map(({ port }) => formatCc2340Pin(port, ctx)).join(", ")}`,
       )
     if (
       !ctx.target.i2c.sdaPins.some((pin) => pin === sda.pin.pin) ||
       !ctx.target.i2c.sclPins.some((pin) => pin === scl.pin.pin)
     )
-      throw new Error(
+      throw new PinConfigurationError(
         `Unsupported I2C0 pin pair: ${formatCc2340Pin(sda.port, ctx)} / ${formatCc2340Pin(scl.port, ctx)}; supported SDA pin ${ctx.target.i2c.sdaPins.join(", ")} and SCL pin ${ctx.target.i2c.sclPins.join(", ")}`,
       )
     resolved.i2c = {
@@ -197,7 +202,7 @@ export function deriveCc2340Requests(
     }
   }
   if (!resolved.gpios.length && !resolved.i2c)
-    throw new Error(
+    throw new PinConfigurationError(
       `${componentIdentity}: no configured CC2340 GPIO/I2C pins. Declare a supported function in TSX pinAttributes: exactly one of isInput/isOutput for GPIO, or activeCapability: "i2c_sda"/"i2c_scl" for I2C. Capability flags alone do not activate peripherals`,
     )
   return resolved
@@ -208,7 +213,7 @@ function resolvePull({
   label,
 }: ResolvedCc2340Port): "up" | "down" | "none" | undefined {
   if (port.is_using_internal_pullup && port.is_using_internal_pulldown)
-    throw new Error(
+    throw new PinConfigurationError(
       `${label}: both internal pull-up and pull-down are selected. Set only one of isUsingInternalPullup / isUsingInternalPulldown in TSX pinAttributes.`,
     )
   if (port.is_using_internal_pullup) return "up"

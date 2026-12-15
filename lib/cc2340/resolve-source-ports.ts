@@ -4,8 +4,8 @@ import {
   type SourceSimpleChip,
   source_port,
 } from "circuit-json"
-
 import { formatCc2340Component, formatCc2340Pin } from "./format-pin-label"
+import { PinConfigurationError } from "./pin-configuration-error"
 
 /** Missing connected ports must not disappear from a derived configuration. */
 export function resolveCc2340SourcePorts(
@@ -31,7 +31,7 @@ export function resolveCc2340SourcePorts(
           trace.connected_source_port_ids.includes(port.source_port_id),
       ),
     )
-    throw new Error(
+    throw new PinConfigurationError(
       `Incomplete Circuit JSON pin records: ${incompleteTraces.length} connection(s) reference missing pins.${knownPins.length ? `\nAffected connected pins: ${knownPins.map((port) => formatCc2340Pin(port, ctx)).join(", ")}.` : ""}\nRebuild the circuit so every connected pin has a source_port record before generating SysConfig.`,
     )
   }
@@ -46,7 +46,7 @@ export function resolveCc2340SourcePorts(
         a.source_port_id.localeCompare(b.source_port_id),
     )
   if (!ports.length)
-    throw new Error(
+    throw new PinConfigurationError(
       `${formatCc2340Component(component)}: no MCU pin records (source_port). Rebuild the circuit with the MCU's physical pins and pinAttributes before generating SysConfig.`,
     )
   return ports

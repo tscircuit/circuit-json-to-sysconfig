@@ -22,14 +22,18 @@
     "validate:cc2340": "bun scripts/validate-cc2340.ts"
   },
   "dependencies": {
-    "circuit-json": "0.0.515",
+    "circuit-json": "https://pkg.pr.new/circuit-json@418d6a99b92b3628094b45df57ca7fe290c1f513",
     "circuit-json-to-connectivity-map": "0.0.32",
     "sysconfigts": "github:tscircuit/sysconfigts#35381191fb3946185632d9c4c2ac4c2e69329535",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "@tscircuit/circuit-json-util": "https://pkg.pr.new/@tscircuit/circuit-json-util@0f4addcac1486df1e0260e086fd8b1bd276b7f68"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",
     "@types/bun": "1.4.2",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "circuit-json": "https://pkg.pr.new/circuit-json@418d6a99b92b3628094b45df57ca7fe290c1f513"
   }
 }
